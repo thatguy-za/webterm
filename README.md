@@ -77,7 +77,8 @@ This is what WebTerm does to protect what you store in it.
 
 **Sign-in and sessions.**
 - Sessions use 256-bit random tokens in `HttpOnly`, `SameSite=Strict` cookies (also `Secure` behind HTTPS),
-  kept in server memory only, with an idle timeout. Restarting the server signs everyone out.
+  with an idle timeout. They are kept in server memory, so restarting the server signs everyone out, unless an
+  admin turns on [staying signed in through restarts](docs/guide.md#staying-signed-in-through-restarts).
 - Sign-in, two-factor and password checks are rate limited, compare in constant time, and do the same work for
   unknown usernames. Two-factor (TOTP) codes work once and there are backup codes. An admin can require it.
 
@@ -102,6 +103,8 @@ This is what WebTerm does to protect what you store in it.
   an AI, and checked only by its own tests.
 - While you are signed in, your vault key sits in the server's memory, so anyone who controls the running server
   can use your sessions. Run it on a machine you trust.
+- With staying signed in through restarts turned on, someone who has both a copy of the data volume and a live
+  session cookie from your browser could open your vault.
 - Out of the box it speaks plain HTTP. Put it behind HTTPS before exposing it beyond your own network.
 - The master key lives in the same volume as the database unless you [move it](docs/guide.md#master-key).
 

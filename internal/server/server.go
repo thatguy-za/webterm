@@ -80,7 +80,7 @@ func New(cfg Config, web fs.FS) (*Server, error) {
 	}
 	s := &Server{
 		cfg: cfg, db: db, master: master, keyCreated: created, web: web,
-		sess: newSessions(), limit: newLimiter(20, time.Minute),
+		sess: newSessions(db, master), limit: newLimiter(20, time.Minute),
 		dummyHash: crypto.HashPassword("dummy"), stop: make(chan struct{}),
 	}
 	s.ts = map[string]tailnetBackend{}
@@ -96,6 +96,7 @@ func (s *Server) KeyCreated() bool { return s.keyCreated }
 func (s *Server) Close() {
 	close(s.stop)
 	s.stopTailscale()
+	s.sess.flush()
 	s.db.Close()
 }
 
@@ -160,6 +161,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/admin/users/{id}", s.admin(s.handleDeleteUser))
 	mux.HandleFunc("POST /api/admin/users/{id}/reset-2fa", s.admin(s.handleReset2FA))
 	mux.HandleFunc("POST /api/admin/require-2fa", s.admin(s.handleRequire2FA))
+	mux.HandleFunc("POST /api/admin/keep-sessions", s.admin(s.handleKeepSessions))
 	mux.HandleFunc("GET /api/tailscale", s.auth(true, s.handleGetTailscale))
 	mux.HandleFunc("POST /api/tailscale", s.auth(true, s.handleSetTailscale))
 	mux.HandleFunc("POST /api/tailscale/remove", s.auth(true, s.handleRemoveTailscale))
@@ -370,6 +372,8 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 		if a.user.Role == "admin" {
 			confirmed, _ := s.db.Setting("key_backup_confirmed")
 			out["key_backup_pending"] = confirmed != "1"
+			keep, _ := s.db.Setting(keepSessionsKey)
+			out["keep_sessions"] = keep == "1"
 		}
 	}
 	writeJSON(w, http.StatusOK, out)

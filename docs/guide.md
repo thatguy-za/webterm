@@ -124,6 +124,20 @@ now belongs to the first admin.
 RDP goes through a small loopback relay inside the container, because guacd can't use the embedded node.
 Network Level Authentication works with it, but not Kerberos. Tailscale SSH and exit nodes aren't supported.
 
+## Staying signed in through restarts
+
+Sign-ins are normally held only in memory, so restarting WebTerm (or updating Docker without
+[live restore](https://docs.docker.com/engine/daemon/live-restore/)) signs everyone out. An admin can change
+that under Settings, Server, **Stay signed in through restarts**. It is off by default.
+
+When it is on, each sign-in is saved to the database with its vault key encrypted twice: with a key made from
+the browser's session cookie, and with the master key. The cookie itself is not saved, so a copy of the data
+volume alone can't open anything. Someone holding both that copy and a live cookie from your browser could.
+
+The idle timeout still applies, including time the server was down. Signing out, changing or recovering a
+password, removing a user or turning the setting off deletes the saved sign-ins concerned. Terminals still
+end when WebTerm restarts: you reconnect, but to a new shell.
+
 ## HTTPS and reverse proxies
 
 WebTerm speaks plain HTTP on port 3000. To use it over HTTPS (needed to install it as an app and for

@@ -111,6 +111,29 @@ func (s *Server) handleRequire2FA(w http.ResponseWriter, r *http.Request, _ *aut
 	writeJSON(w, http.StatusOK, map[string]bool{"enabled": in.Enabled})
 }
 
+// handleKeepSessions chooses whether sign-ins survive a server restart.
+func (s *Server) handleKeepSessions(w http.ResponseWriter, r *http.Request, _ *authed) {
+	var in struct {
+		Enabled bool `json:"enabled"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	v := ""
+	if in.Enabled {
+		v = "1"
+	}
+	if err := s.db.SetSetting(keepSessionsKey, v); err != nil {
+		serverErr(w, err)
+		return
+	}
+	if err := s.sess.setKeep(in.Enabled); err != nil {
+		serverErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"enabled": in.Enabled})
+}
+
 // handleMasterKey returns the master key so an admin can back it up. It needs
 // the admin's password again.
 func (s *Server) handleMasterKey(w http.ResponseWriter, r *http.Request, a *authed) {

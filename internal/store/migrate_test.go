@@ -26,6 +26,7 @@ func TestForgetProxmoxMigration(t *testing.T) {
 	// The state of a database from before this release: a server, a host linked to it, and version 10.
 	must(`INSERT INTO proxmox_servers (id, user_id, address, token_id, secret_blob, fingerprint, created_at) VALUES ('p1', 'u1', 'https://pve:8006', 'a@pve!b', x'01', 'AA', 1)`)
 	must(`UPDATE hosts SET proxmox_server_id='p1', proxmox_vmid=102, proxmox_type='qemu' WHERE id='h1'`)
+	must(`DROP TABLE sessions`) // added after version 10
 	must(`DELETE FROM schema_version WHERE version > 10`)
 	s.Close()
 

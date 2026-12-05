@@ -3,10 +3,13 @@
 package crypto
 
 import (
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base32"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -124,6 +127,29 @@ func UnwrapVaultRecovery(master, recovery, blob []byte, userID string) ([]byte, 
 		return nil, err
 	}
 	return Open(recovery, inner, "recovery:"+userID)
+}
+
+// SessionKeys derives, from a session cookie, the ID a saved session is filed
+// under and the key that locks its vault key. Neither reveals the cookie.
+func SessionKeys(token string) (id string, key []byte) {
+	derive := func(label string) []byte {
+		m := hmac.New(sha256.New, []byte(token))
+		m.Write([]byte(label))
+		return m.Sum(nil)
+	}
+	return hex.EncodeToString(derive("webterm:session-id")), derive("webterm:session-key")
+}
+
+func SealSession(master, key, vk []byte, id, userID string) []byte {
+	return Seal(master, Seal(key, vk, "session:"+id+":"+userID), "master:session:"+id)
+}
+
+func OpenSession(master, key, blob []byte, id, userID string) ([]byte, error) {
+	inner, err := Open(master, blob, "master:session:"+id)
+	if err != nil {
+		return nil, err
+	}
+	return Open(key, inner, "session:"+id+":"+userID)
 }
 
 // SealSecret encrypts a stored secret (private key, host password) with the

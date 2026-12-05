@@ -598,6 +598,7 @@ async function renderSettingsBody() {
   } else if (settingsTab === 'server') {
     body.innerHTML = `<div class="stack">
       ${state.key_backup_pending ? notice('alert-triangle', '<strong>Back up the master key.</strong><div class="muted">If it is lost, no vault can be opened. Download a copy and keep it away from this server.</div>') : ''}
+      ${panel(settingRow('Stay signed in through restarts', 'Sign-ins are saved encrypted, and only the browser that made one can unlock it. The idle timeout still applies.', switchControl({ id: 'keepsess', checked: state.keep_sessions, label: 'Stay signed in through restarts' })))}
       ${panel(
         settingRow('Master key', 'Generated when WebTerm first started. Every stored secret is encrypted with it.', button('Download key', { kind: 'primary', icon: 'download', attrs: 'id="key"' })) +
         settingRow('Backup confirmed', 'Turn this on once the key is stored safely. It clears the reminder.', switchControl({ id: 'keydone', checked: !state.key_backup_pending, disabled: !state.key_backup_pending, label: 'Backup confirmed' })))}
@@ -610,6 +611,10 @@ async function renderSettingsBody() {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       toast('Master key downloaded');
     }));
+    $('#keepsess', body).addEventListener('change', async ev => {
+      try { await api('POST', '/admin/keep-sessions', { enabled: ev.target.checked }); state.keep_sessions = ev.target.checked; toast(ev.target.checked ? 'Sign-ins now survive restarts' : 'Restarts sign everyone out'); }
+      catch (e) { ev.target.checked = !ev.target.checked; toast(e.message, 'err'); }
+    });
     $('#keydone', body).addEventListener('change', async ev => {
       if (!ev.target.checked) return;
       await api('POST', '/admin/key-backup-confirmed');
