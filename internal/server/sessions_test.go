@@ -36,16 +36,8 @@ func TestSessionsAcrossRestart(t *testing.T) {
 	if code, out := c.do("POST", "/api/setup", credentials{"owner", "a long enough password"}); code != 200 {
 		t.Fatalf("setup: %d %v", code, out)
 	}
-	stop()
-
-	// Off by default.
-	srv, c, stop = restartable(t, dir, jar)
-	if signedIn(c) {
-		t.Fatal("signed in after a restart with the setting off")
-	}
-	c.do("POST", "/api/login", credentials{"owner", "a long enough password"})
-	if code, _ := c.do("POST", "/api/admin/keep-sessions", map[string]bool{"enabled": true}); code != 200 {
-		t.Fatalf("turn on: %d", code)
+	if _, out := c.do("GET", "/api/state", nil); out["keep_sessions"] != true {
+		t.Fatalf("not on by default: %v", out)
 	}
 	if code, out := c.do("POST", "/api/commands", map[string]string{"name": "up", "body": "uptime"}); code != 200 {
 		t.Fatalf("add command: %d %v", code, out)
@@ -55,7 +47,7 @@ func TestSessionsAcrossRestart(t *testing.T) {
 	// The sign-in comes back, vault key included.
 	srv, c, stop = restartable(t, dir, jar)
 	if !signedIn(c) {
-		t.Fatal("signed out by a restart with the setting on")
+		t.Fatal("signed out by a restart by default")
 	}
 	u, _ := url.Parse(c.url)
 	var token string
@@ -114,5 +106,9 @@ func TestSessionsAcrossRestart(t *testing.T) {
 	defer stop()
 	if signedIn(c) {
 		t.Fatal("signed in after turning the setting off")
+	}
+	c.do("POST", "/api/login", credentials{"owner", "a long enough password"})
+	if _, out := c.do("GET", "/api/state", nil); out["keep_sessions"] != false {
+		t.Fatalf("off did not survive a restart: %v", out)
 	}
 }

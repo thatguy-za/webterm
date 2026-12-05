@@ -42,8 +42,7 @@ type sessions struct {
 }
 
 func newSessions(db *store.Store, master []byte) *sessions {
-	v, err := db.Setting(keepSessionsKey)
-	x := &sessions{s: map[string]*session{}, p: map[string]*pending{}, db: db, master: master, keep: err == nil && v == "1"}
+	x := &sessions{s: map[string]*session{}, p: map[string]*pending{}, db: db, master: master, keep: keepSessions(db)}
 	if !x.keep {
 		logSave(db.DeleteAllSessions())
 	}
@@ -51,6 +50,13 @@ func newSessions(db *store.Store, master []byte) *sessions {
 }
 
 const keepSessionsKey = "keep_sessions"
+
+// keepSessions is on unless an admin turned it off. If that can't be read, it
+// stays off.
+func keepSessions(db *store.Store) bool {
+	v, err := db.Setting(keepSessionsKey)
+	return err == nil && v != "0"
+}
 
 func logSave(err error) {
 	if err != nil {

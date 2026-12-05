@@ -372,8 +372,7 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 		if a.user.Role == "admin" {
 			confirmed, _ := s.db.Setting("key_backup_confirmed")
 			out["key_backup_pending"] = confirmed != "1"
-			keep, _ := s.db.Setting(keepSessionsKey)
-			out["keep_sessions"] = keep == "1"
+			out["keep_sessions"] = keepSessions(s.db)
 		}
 	}
 	writeJSON(w, http.StatusOK, out)

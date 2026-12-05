@@ -257,7 +257,8 @@ const dlg = () => page.locator('dialog[open]');
   });
   await step('settings server', async () => { await nav('server'); await snap('24-settings-server'); });
   await step('stay signed in through restarts switches on and off', async () => {
-    for (const said of ['Sign-ins now survive restarts', 'Restarts sign everyone out']) {
+    if (!await page.locator('#keepsess').isChecked()) throw new Error('not on by default');
+    for (const said of ['Restarts sign everyone out', 'Sign-ins now survive restarts']) {
       await page.evaluate(() => document.querySelector('#keepsess').click());
       await page.waitForSelector(`text=${said}`);
     }

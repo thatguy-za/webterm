@@ -126,9 +126,10 @@ Network Level Authentication works with it, but not Kerberos. Tailscale SSH and 
 
 ## Staying signed in through restarts
 
-Sign-ins are normally held only in memory, so restarting WebTerm (or updating Docker without
-[live restore](https://docs.docker.com/engine/daemon/live-restore/)) signs everyone out. An admin can change
-that under Settings, Server, **Stay signed in through restarts**. It is off by default.
+Restarting WebTerm (or updating Docker without
+[live restore](https://docs.docker.com/engine/daemon/live-restore/)) doesn't sign you out. An admin can change
+that under Settings, Server, **Stay signed in through restarts**. It is on by default; turned off, sign-ins are
+held only in memory.
 
 When it is on, each sign-in is saved to the database with its vault key encrypted twice: with a key made from
 the browser's session cookie, and with the master key. The cookie itself is not saved, so a copy of the data

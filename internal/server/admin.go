@@ -119,7 +119,7 @@ func (s *Server) handleKeepSessions(w http.ResponseWriter, r *http.Request, _ *a
 	if !decode(w, r, &in) {
 		return
 	}
-	v := ""
+	v := "0"
 	if in.Enabled {
 		v = "1"
 	}
