@@ -168,6 +168,27 @@ A service worker keeps the app's own files available if the server is briefly un
 anything from the API. Over plain `http://<ip>:3000` the install option isn't offered, because browsers only allow
 service workers on secure origins. Phones can still add the page to the home screen as a shortcut.
 
+## Offline copy
+
+Keeps your own saved passwords and SSH keys on a phone or computer, to look up and copy when the server can't be
+reached. It can't connect to anything: a web app can't open SSH connections, so paste what you copy into an SSH
+app such as Blink or Termius. **Open in SSH app** passes a host's address, port and username to the app your device
+uses for `ssh://` links; you still paste the password.
+
+1. An admin turns on **Settings, Server, Allow offline copies**. It is off by default.
+2. On each device, open **Settings, Security, Save a copy**. Enter your password, then choose a new passphrase
+   of at least 12 characters.
+3. When the server can't be reached, open WebTerm and choose **Open offline copy**.
+
+It needs HTTPS (or `localhost`). The copy is encrypted in the browser (AES-256-GCM, with a key derived from the
+passphrase by PBKDF2-SHA256, 600,000 rounds). It does not update itself, so choose **Update** after changing
+hosts or keys. The list locks after five minutes.
+
+It is deleted when you sign out on that device, after 30 days, or the next time you open WebTerm there after an
+admin turns the feature off. Changing your password or being removed does **not** erase a copy on a device that
+stays offline. Anyone who gets the device's stored data can guess passphrases without limit, so use a long one.
+Browsers, iOS included, can clear stored data, so this is not a backup.
+
 ## Master key
 
 On first start WebTerm generates a master key in `/data/keys`. Every stored secret is

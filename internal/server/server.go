@@ -162,6 +162,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/admin/users/{id}/reset-2fa", s.admin(s.handleReset2FA))
 	mux.HandleFunc("POST /api/admin/require-2fa", s.admin(s.handleRequire2FA))
 	mux.HandleFunc("POST /api/admin/keep-sessions", s.admin(s.handleKeepSessions))
+	mux.HandleFunc("POST /api/admin/offline-copy", s.admin(s.handleAllowOfflineCopy))
+	mux.HandleFunc("POST /api/offline-copy", s.auth(true, s.handleOfflineCopy))
 	mux.HandleFunc("GET /api/tailscale", s.auth(true, s.handleGetTailscale))
 	mux.HandleFunc("POST /api/tailscale", s.auth(true, s.handleSetTailscale))
 	mux.HandleFunc("POST /api/tailscale/remove", s.auth(true, s.handleRemoveTailscale))
@@ -369,6 +371,7 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 			v.BackupCodes = &left
 		}
 		out["user"] = v
+		out["offline_copy"] = s.offlineCopyAllowed()
 		if a.user.Role == "admin" {
 			confirmed, _ := s.db.Setting("key_backup_confirmed")
 			out["key_backup_pending"] = confirmed != "1"

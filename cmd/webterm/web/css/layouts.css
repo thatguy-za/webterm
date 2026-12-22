@@ -98,6 +98,13 @@
 .page-in { max-width: var(--w-page); margin: 0 auto; display: grid; gap: var(--s-13); align-content: start; }
 .settings { display: grid; grid-template-columns: var(--w-subnav) minmax(0, 1fr); gap: var(--s-16); align-items: start; }
 
+/* The offline copy's rows: text above its copy buttons, so both fit a phone. */
+.offline-list .item { flex-direction: column; align-items: stretch; }
+.offline-list .acts { flex-wrap: wrap; gap: var(--s-4); }
+/* Up to three buttons, which sit under the description where there isn't room beside it. */
+.offline-setting .setting { flex-wrap: wrap; }
+.offline-setting .what { flex-basis: var(--w-auth); }
+
 /* ---------- small screens (the breakpoint is 760px everywhere) ---------- */
 .shell.side-collapsed .side { display: none; }
 .shell.side-collapsed .topbar { display: flex; }

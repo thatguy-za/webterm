@@ -21,3 +21,10 @@ sleep 8
 mkdir -p tests/ui/out && rm -f tests/ui/out/*.png
 docker run --rm --network "$NET" -e OUT=/work/out -v "$PWD/tests/ui":/work "$PLAYWRIGHT" \
   sh -c 'cd /tmp && npm i playwright@1.64.1 --silent >/dev/null 2>&1; cp /work/walkthrough.js /tmp/ && node /tmp/walkthrough.js'
+
+# The offline copy, against a fresh server: it needs a secure origin and a server that can go away.
+docker rm -f sbui-test-app >/dev/null
+docker run -d --name sbui-test-app --network "$NET" --network-alias webterm webterm:ui-test >/dev/null
+sleep 8
+docker run --rm --network "$NET" -e OUT=/work/out -v "$PWD/tests/ui":/work "$PLAYWRIGHT" \
+  sh -c 'cd /tmp && npm i playwright@1.64.1 axe-core --silent >/dev/null 2>&1; cp /work/offline.js /tmp/ && node /tmp/offline.js'

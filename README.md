@@ -70,8 +70,9 @@ This is what WebTerm does to protect what you store in it.
   records can't be swapped for one another.
 
 **Secrets stay on the server.**
-- Saved passwords and keys are decrypted only while connecting, and are never sent to your browser.
-  Viewing a saved password or exporting a private key asks for your account password again.
+- Saved passwords and keys are decrypted only while connecting, and are not sent to your browser.
+  Viewing a saved password or exporting a private key asks for your account password again. The one bulk
+  exception is the [offline copy](docs/guide.md#offline-copy), which is off unless an admin allows it.
 - Saved commands are encrypted the same way, per user.
 - For VNC, WebTerm does the login itself and the browser's viewer gets a stream that needs none, so the password never reaches it. A VNC server's TLS certificate is trusted on first use, like an SSH host key.
 
@@ -106,6 +107,8 @@ This is what WebTerm does to protect what you store in it.
   can use your sessions. Run it on a machine you trust.
 - Unless staying signed in through restarts is turned off, someone who has both a copy of the data volume and a live
   session cookie from your browser could open your vault.
+- An offline copy, if you allow it, puts your saved passwords and keys on a device. It is only as strong as its
+  passphrase, two-factor doesn't protect it, and the server can't erase it from a device that stays offline.
 - Out of the box it speaks plain HTTP. Put it behind HTTPS before exposing it beyond your own network.
 - The master key lives in the same volume as the database unless you [move it](docs/guide.md#master-key).
 

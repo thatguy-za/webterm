@@ -21,11 +21,14 @@ const messages = {
   cannot_delete_self: 'You cannot delete your own account.',
   '2fa_required': 'An admin requires two-factor authentication.',
   unauthorized: 'Your session has ended. Sign in again.',
+  offline_copy_off: 'An admin has turned offline copies off.',
 };
 
 async function api(method, path, body) {
   const res = await fetch('/api' + path, {
     method, credentials: 'same-origin',
+    // Asking for the state must not hang when the server is switched off.
+    signal: path === '/state' ? AbortSignal.timeout(8000) : undefined,
     headers: { 'Content-Type': 'application/json' },
     body: method === 'GET' ? undefined : JSON.stringify(body || {}),
   });
@@ -77,6 +80,7 @@ async function refresh() {
 
 function route() {
   const u = state.user;
+  if (u && state.offline_copy === false) dropOfflineCopy();
   if (shell && !(u && !u.must_change && !u.needs_2fa_setup)) teardownShell();
   if (!state.setup_done) return viewSetup();
   if (!u) return viewLogin();
@@ -88,7 +92,7 @@ function route() {
 /* ---------- sign in, setup, recovery (full pages) ---------- */
 
 function authPage(inner) {
-  return `<div class="auth"><div class="auth-box">${logo({ blink: true })}${inner}<p class="version">Version ${esc(state.version || 'dev')}</p></div></div>`;
+  return `<div class="auth"><div class="auth-box">${logo({ blink: true })}${inner}${state ? `<p class="version">Version ${esc(state.version || 'dev')}</p>` : ''}</div></div>`;
 }
 
 function viewSetup() {
@@ -374,11 +378,13 @@ function tailscaleDialog(t, done) {
 /* ---------- the application shell ---------- */
 
 async function signOut() {
+  dropOfflineCopy();
   try { await api('POST', '/logout'); } catch (e) { /* already out */ }
   await refresh();
 }
 
 async function signOutEverywhere() {
+  dropOfflineCopy();
   await api('POST', '/logout-all');
   await refresh();
 }
@@ -529,10 +535,12 @@ async function renderSettingsBody() {
     bind('#all', signOutEverywhere);
   } else if (settingsTab === 'security') {
     const left = u.backup_codes_left;
-    body.innerHTML = panel(u.totp_enabled
+    body.innerHTML = `<div class="stack">` + panel(u.totp_enabled
       ? settingRow('Two-factor authentication', `On. ${left} backup code${left === 1 ? '' : 's'} left.`,
         button('New backup codes', { attrs: 'id="codes"' }) + (state.require_2fa ? '' : button('Turn off', { kind: 'danger', attrs: 'id="off"' })))
-      : settingRow('Two-factor authentication', 'Ask for a code from an authenticator app when you sign in.', button('Set up', { kind: 'primary', attrs: 'id="on"' })));
+      : settingRow('Two-factor authentication', 'Ask for a code from an authenticator app when you sign in.', button('Set up', { kind: 'primary', attrs: 'id="on"' })))
+      + offlineCopyPanel() + '</div>';
+    bindOfflineCopyPanel(body);
     bind('#on', twoFactorSetupDialog);
     bind('#codes', () => passwordDialog('New backup codes', 'Your old codes stop working once you make new ones.', 'Make new codes', async password => {
       const r = await api('POST', '/2fa/backup-codes', { password });
@@ -599,6 +607,7 @@ async function renderSettingsBody() {
     body.innerHTML = `<div class="stack">
       ${state.key_backup_pending ? notice('alert-triangle', '<strong>Back up the master key.</strong><div class="muted">If it is lost, no vault can be opened. Download a copy and keep it away from this server.</div>') : ''}
       ${panel(settingRow('Stay signed in through restarts', 'Sign-ins are saved encrypted, and only the browser that made one can unlock it. The idle timeout still applies.', switchControl({ id: 'keepsess', checked: state.keep_sessions, label: 'Stay signed in through restarts' })))}
+      ${panel(settingRow('Allow offline copies', 'Lets each person keep an encrypted copy of their saved passwords and keys on a device, for when this server can’t be reached.', switchControl({ id: 'offcopy', checked: state.offline_copy, label: 'Allow offline copies' })))}
       ${panel(
         settingRow('Master key', 'Generated when WebTerm first started. Every stored secret is encrypted with it.', button('Download key', { kind: 'primary', icon: 'download', attrs: 'id="key"' })) +
         settingRow('Backup confirmed', 'Turn this on once the key is stored safely. It clears the reminder.', switchControl({ id: 'keydone', checked: !state.key_backup_pending, disabled: !state.key_backup_pending, label: 'Backup confirmed' })))}
@@ -613,6 +622,10 @@ async function renderSettingsBody() {
     }));
     $('#keepsess', body).addEventListener('change', async ev => {
       try { await api('POST', '/admin/keep-sessions', { enabled: ev.target.checked }); state.keep_sessions = ev.target.checked; toast(ev.target.checked ? 'Sign-ins now survive restarts' : 'Restarts sign everyone out'); }
+      catch (e) { ev.target.checked = !ev.target.checked; toast(e.message, 'err'); }
+    });
+    $('#offcopy', body).addEventListener('change', async ev => {
+      try { await api('POST', '/admin/offline-copy', { enabled: ev.target.checked }); state.offline_copy = ev.target.checked; if (!ev.target.checked) dropOfflineCopy(); toast(ev.target.checked ? 'Offline copies allowed' : 'Offline copies turned off'); }
       catch (e) { ev.target.checked = !ev.target.checked; toast(e.message, 'err'); }
     });
     $('#keydone', body).addEventListener('change', async ev => {
@@ -631,7 +644,17 @@ async function renderSettingsBody() {
 
 /* ---------- start ---------- */
 
-refresh().catch(() => { app.innerHTML = authPage('<div><h1>Can’t reach the server</h1><p class="sub">Check that WebTerm is running, then reload this page.</p></div>'); });
+refresh().catch(viewUnreachable);
+
+// The installed app has no reload button, so the page offers its own, and the offline copy if there is one.
+function viewUnreachable() {
+  app.innerHTML = authPage(`<div><h1>Can’t reach the server</h1><p class="sub">Check that WebTerm is running, then try again.</p></div>
+    <button type="button" class="primary block" id="retry">Try again</button>
+    ${readOfflineCopy() ? '<button type="button" class="block" id="offline">Open offline copy</button>' : ''}`);
+  $('#retry').addEventListener('click', () => location.reload());
+  const b = $('#offline');
+  if (b) b.addEventListener('click', unlockOfflineCopy);
+}
 
 // Lets browsers install the app and keeps its files available briefly offline.
 // Browsers only offer this over HTTPS or on localhost.
